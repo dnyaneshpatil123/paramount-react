@@ -14,15 +14,8 @@ const Footer = () => {
     return (
         <footer className="footer">
             <ContentWrapper>
-                <ul className="menuItems">
-                    <li className="menuItem">Terms & Conditions</li>
-                    <li className="menuItem">Privacy-Policy</li>
-                    <li className="menuItem">About</li>
-                    <li className="menuItem">Blog</li>
-                    <li className="menuItem">FAQs</li>
-                </ul>
                 <div className="infoText">
-                    Copyright © 2024 Paramount Pictures. All rights reserved.
+                    Made with ❤️️ by Dnyanesh Patil.
                 </div>
                 <div className="socialIcons">
                     <span className="icon">
