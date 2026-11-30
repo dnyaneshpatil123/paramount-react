@@ -1,11 +1,11 @@
-import React from "react";
+import PropTypes from "prop-types";
 
 import "./style.scss";
 
 const Spinner = ({ initial }) => {
     return (
         <div className={`loadingSpinner ${initial ? "initial" : ""}`}>
-            <svg className="spinner" viewBox="0 0 50 50">
+            <svg className="spinner" viewBox="0 0 50 50" aria-hidden="true">
                 <circle
                     className="path"
                     cx="25"
@@ -17,6 +17,14 @@ const Spinner = ({ initial }) => {
             </svg>
         </div>
     );
+};
+
+Spinner.propTypes = {
+    initial: PropTypes.bool,
+};
+
+Spinner.defaultProps = {
+    initial: false,
 };
 
 export default Spinner;

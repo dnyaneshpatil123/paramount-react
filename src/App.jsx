@@ -1,70 +1,94 @@
-import { useState, useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-import { fetchDataFromApi } from "./utils/api";
+import { useDispatch } from "react-redux";
 
-import { useSelector, useDispatch } from "react-redux";
+import { fetchDataFromApi } from "./utils/api";
 import { getApiConfiguration, getGenres } from "./store/homeSlice";
 
 import Header from "./components/header/Header";
 import Footer from "./components/footer/Footer";
-import Home from "./pages/home/Home";
-import Details from "./pages/details/Details";
-import SearchResult from "./pages/searchResult/SearchResult";
-import Explore from "./pages/explore/Explore";
-import PageNotFound from "./pages/404/PageNotFound";
+import Spinner from "./components/spinner/Spinner";
+
+const Home = lazy(() => import("./pages/home/Home"));
+const Details = lazy(() => import("./pages/details/Details"));
+const SearchResult = lazy(() => import("./pages/searchResult/SearchResult"));
+const Explore = lazy(() => import("./pages/explore/Explore"));
+const PageNotFound = lazy(() => import("./pages/404/PageNotFound"));
+
+const buildImageConfig = (baseUrl) => ({
+    backdrop: `${baseUrl}original`,
+    poster: `${baseUrl}original`,
+    profile: `${baseUrl}original`,
+});
 
 function App() {
     const dispatch = useDispatch();
-    const { url } = useSelector((state) => state.home);
-    console.log(url);
 
     useEffect(() => {
+        let cancelled = false;
+
+        const fetchApiConfig = async () => {
+            try {
+                const res = await fetchDataFromApi("/configuration");
+                const baseUrl = res?.images?.secure_base_url;
+                if (baseUrl && !cancelled) {
+                    dispatch(getApiConfiguration(buildImageConfig(baseUrl)));
+                }
+            } catch {
+                // Keep the default image configuration from the store.
+            }
+        };
+
+        const genresCall = async () => {
+            try {
+                const endPoints = ["tv", "movie"];
+                const responses = await Promise.all(
+                    endPoints.map((endpoint) =>
+                        fetchDataFromApi(`/genre/${endpoint}/list`)
+                    )
+                );
+
+                const allGenres = {};
+                responses.forEach(({ genres = [] }) => {
+                    genres.forEach((genre) => {
+                        allGenres[genre.id] = genre;
+                    });
+                });
+
+                if (!cancelled) {
+                    dispatch(getGenres(allGenres));
+                }
+            } catch {
+                // Genres are optional; cards simply render without them.
+            }
+        };
+
         fetchApiConfig();
         genresCall();
-    }, []);
 
-    const fetchApiConfig = () => {
-        fetchDataFromApi("/configuration").then((res) => {
-            console.log(res);
-
-            const url = {
-                backdrop: res.images.secure_base_url + "original",
-                poster: res.images.secure_base_url + "original",
-                profile: res.images.secure_base_url + "original",
-            };
-
-            dispatch(getApiConfiguration(url));
-        });
-    };
-
-    const genresCall = async () => {
-        let promises = [];
-        let endPoints = ["tv", "movie"];
-        let allGenres = {};
-
-        endPoints.forEach((url) => {
-            promises.push(fetchDataFromApi(`/genre/${url}/list`));
-        });
-
-        const data = await Promise.all(promises);
-        console.log(data);
-        data.map(({ genres }) => {
-            return genres.map((item) => (allGenres[item.id] = item));
-        });
-
-        dispatch(getGenres(allGenres));
-    };
+        return () => {
+            cancelled = true;
+        };
+    }, [dispatch]);
 
     return (
         <BrowserRouter>
             <Header />
-            <Routes>
-                <Route path="/" element={<Home />} />
-                <Route path="/:mediaType/:id" element={<Details />} />
-                <Route path="/search/:query" element={<SearchResult />} />
-                <Route path="/explore/:mediaType" element={<Explore />} />
-                <Route path="*" element={<PageNotFound />} />
-            </Routes>
+            <Suspense
+                fallback={
+                    <div className="routeFallback">
+                        <Spinner initial />
+                    </div>
+                }
+            >
+                <Routes>
+                    <Route path="/" element={<Home />} />
+                    <Route path="/:mediaType/:id" element={<Details />} />
+                    <Route path="/search/:query" element={<SearchResult />} />
+                    <Route path="/explore/:mediaType" element={<Explore />} />
+                    <Route path="*" element={<PageNotFound />} />
+                </Routes>
+            </Suspense>
             <Footer />
         </BrowserRouter>
     );

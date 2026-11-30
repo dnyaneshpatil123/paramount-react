@@ -1,7 +1,7 @@
 import React, { useState } from "react";
+import PropTypes from "prop-types";
 import { useParams } from "react-router-dom";
 import { useSelector } from "react-redux";
-import dayjs from "dayjs";
 
 import "./style.scss";
 
@@ -13,6 +13,16 @@ import Img from "../../../components/lazyLoadImage/Img.jsx";
 import PosterFallback from "../../../assets/no-poster.png";
 import { PlayIcon } from "../Playbtn";
 import VideoPopup from "../../../components/videoPopup/VideoPopup";
+import { getImageUrl } from "../../../utils/image";
+import { formatDate, formatYear, getReleaseDate } from "../../../utils/date";
+
+const toHoursAndMinutes = (totalMinutes) => {
+    if (!Number.isFinite(Number(totalMinutes))) return "";
+    const minutesValue = Number(totalMinutes);
+    const hours = Math.floor(minutesValue / 60);
+    const minutes = minutesValue % 60;
+    return `${hours}h${minutes > 0 ? ` ${minutes}m` : ""}`;
+};
 
 const DetailsBanner = ({ video, crew }) => {
     const [show, setShow] = useState(false);
@@ -30,10 +40,22 @@ const DetailsBanner = ({ video, crew }) => {
         (f) => f.job === "Screenplay" || f.job === "Story" || f.job === "Writer"
     );
 
-    const toHoursAndMinutes = (totalMinutes) => {
-        const hours = Math.floor(totalMinutes / 60);
-        const minutes = totalMinutes % 60;
-        return `${hours}h${minutes > 0 ? ` ${minutes}m` : ""}`;
+    const releaseDate = getReleaseDate(data);
+    const year = formatYear(releaseDate);
+    const title = data?.name || data?.title;
+    const runtime = data?.runtime || data?.episode_run_time?.[0];
+
+    const openTrailer = () => {
+        if (!video?.key) return;
+        setVideoId(video.key);
+        setShow(true);
+    };
+
+    const onPlayKeyDown = (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            openTrailer();
+        }
     };
 
     return (
@@ -42,34 +64,39 @@ const DetailsBanner = ({ video, crew }) => {
                 <>
                     {!!data && (
                         <React.Fragment>
-                            <div className="backdrop-img">
-                                <Img src={url.backdrop + data.backdrop_path} />
-                            </div>
-                            <div className="opacity-layer"></div>
+                            {data.backdrop_path && (
+                                <>
+                                    <div className="backdrop-img">
+                                        <Img
+                                            src={getImageUrl(
+                                                url.backdrop,
+                                                data.backdrop_path
+                                            )}
+                                            alt=""
+                                        />
+                                    </div>
+                                    <div className="opacity-layer"></div>
+                                </>
+                            )}
                             <ContentWrapper>
                                 <div className="content">
                                     <div className="left">
-                                        {data.poster_path ? (
-                                            <Img
-                                                className="posterImg"
-                                                src={
-                                                    url.backdrop +
+                                        <Img
+                                            className="posterImg"
+                                            src={
+                                                getImageUrl(
+                                                    url.poster,
                                                     data.poster_path
-                                                }
-                                            />
-                                        ) : (
-                                            <Img
-                                                className="posterImg"
-                                                src={PosterFallback}
-                                            />
-                                        )}
+                                                ) || PosterFallback
+                                            }
+                                            alt={title || ""}
+                                        />
                                     </div>
                                     <div className="right">
                                         <div className="title">
-                                            {`${data.name || data.title
-                                                } (${dayjs(
-                                                    data?.release_date
-                                                ).format("YYYY")})`}
+                                            {`${title || ""}${
+                                                year ? ` (${year})` : ""
+                                            }`}
                                         </div>
                                         <div className="subtitle">
                                             {data.tagline}
@@ -79,22 +106,23 @@ const DetailsBanner = ({ video, crew }) => {
 
                                         <div className="row">
                                             <CircleRating
-                                                rating={data.vote_average.toFixed(
-                                                    1
-                                                )}
+                                                rating={data.vote_average}
                                             />
-                                            <div
-                                                className="playbtn"
-                                                onClick={() => {
-                                                    setShow(true);
-                                                    setVideoId(video.key);
-                                                }}
-                                            >
-                                                <PlayIcon />
-                                                <span className="text">
-                                                    Watch Trailer
-                                                </span>
-                                            </div>
+                                            {video?.key && (
+                                                <div
+                                                    className="playbtn"
+                                                    role="button"
+                                                    tabIndex={0}
+                                                    aria-label="Watch trailer"
+                                                    onClick={openTrailer}
+                                                    onKeyDown={onPlayKeyDown}
+                                                >
+                                                    <PlayIcon />
+                                                    <span className="text">
+                                                        Watch Trailer
+                                                    </span>
+                                                </div>
+                                            )}
                                         </div>
 
                                         <div className="overview">
@@ -117,26 +145,26 @@ const DetailsBanner = ({ video, crew }) => {
                                                     </span>
                                                 </div>
                                             )}
-                                            {data.release_date && (
+                                            {releaseDate && (
                                                 <div className="infoItem">
                                                     <span className="text bold">
                                                         Release Date:{" "}
                                                     </span>
                                                     <span className="text">
-                                                        {dayjs(
-                                                            data.release_date
-                                                        ).format("MMM D, YYYY")}
+                                                        {formatDate(
+                                                            releaseDate
+                                                        )}
                                                     </span>
                                                 </div>
                                             )}
-                                            {data.runtime && (
+                                            {runtime && (
                                                 <div className="infoItem">
                                                     <span className="text bold">
                                                         Runtime:{" "}
                                                     </span>
                                                     <span className="text">
                                                         {toHoursAndMinutes(
-                                                            data.runtime
+                                                            runtime
                                                         )}
                                                     </span>
                                                 </div>
@@ -149,8 +177,14 @@ const DetailsBanner = ({ video, crew }) => {
                                                     Director:{" "}
                                                 </span>
                                                 <span className="text">
-                                                    {director?.map((d, i) => (
-                                                        <span key={i}>
+                                                    {director.map((d, i) => (
+                                                        <span
+                                                            key={
+                                                                d.credit_id ||
+                                                                d.id ||
+                                                                i
+                                                            }
+                                                        >
                                                             {d.name}
                                                             {director.length -
                                                                 1 !==
@@ -167,8 +201,14 @@ const DetailsBanner = ({ video, crew }) => {
                                                     Writer:{" "}
                                                 </span>
                                                 <span className="text">
-                                                    {writer?.map((d, i) => (
-                                                        <span key={i}>
+                                                    {writer.map((d, i) => (
+                                                        <span
+                                                            key={
+                                                                d.credit_id ||
+                                                                d.id ||
+                                                                i
+                                                            }
+                                                        >
                                                             {d.name}
                                                             {writer.length -
                                                                 1 !==
@@ -185,12 +225,17 @@ const DetailsBanner = ({ video, crew }) => {
                                                     Creator:{" "}
                                                 </span>
                                                 <span className="text">
-                                                    {data?.created_by?.map(
+                                                    {data.created_by.map(
                                                         (d, i) => (
-                                                            <span key={i}>
+                                                            <span
+                                                                key={
+                                                                    d.credit_id ||
+                                                                    d.id ||
+                                                                    i
+                                                                }
+                                                            >
                                                                 {d.name}
-                                                                {data
-                                                                    ?.created_by
+                                                                {data.created_by
                                                                     .length -
                                                                     1 !==
                                                                     i && ", "}
@@ -230,6 +275,16 @@ const DetailsBanner = ({ video, crew }) => {
             )}
         </div>
     );
+};
+
+DetailsBanner.propTypes = {
+    video: PropTypes.object,
+    crew: PropTypes.arrayOf(PropTypes.object),
+};
+
+DetailsBanner.defaultProps = {
+    video: null,
+    crew: [],
 };
 
 export default DetailsBanner;

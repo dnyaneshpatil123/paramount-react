@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import InfiniteScroll from "react-infinite-scroll-component";
 import Select from "react-select";
@@ -10,8 +10,6 @@ import { fetchDataFromApi } from "../../utils/api";
 import ContentWrapper from "../../components/contentWrapper/ContentWrapper";
 import MovieCard from "../../components/movieCard/MovieCard";
 import Spinner from "../../components/spinner/Spinner";
-
-let filters = {};
 
 const sortbyData = [
     { value: "popularity.desc", label: "Popularity Descending" },
@@ -27,74 +25,114 @@ const sortbyData = [
 ];
 
 const Explore = () => {
+    const { mediaType } = useParams();
     const [data, setData] = useState(null);
     const [pageNum, setPageNum] = useState(1);
-    const [loading, setLoading] = useState(false);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(false);
     const [genre, setGenre] = useState(null);
     const [sortby, setSortby] = useState(null);
-    const { mediaType } = useParams();
+
+    const filtersRef = useRef({});
+    const requestId = useRef(0);
+    const fetchingMore = useRef(false);
 
     const { data: genresData } = useFetch(`/genre/${mediaType}/list`);
 
-    const fetchInitialData = () => {
+    const fetchInitialData = useCallback(async () => {
+        const currentRequest = ++requestId.current;
         setLoading(true);
-        fetchDataFromApi(`/discover/${mediaType}`, filters).then((res) => {
-            setData(res);
-            setPageNum((prev) => prev + 1);
-            setLoading(false);
-        });
-    };
+        setError(false);
 
-    const fetchNextPageData = () => {
-        fetchDataFromApi(
-            `/discover/${mediaType}?page=${pageNum}`,
-            filters
-        ).then((res) => {
-            if (data?.results) {
-                setData({
-                    ...data,
-                    results: [...data?.results, ...res.results],
-                });
-            } else {
-                setData(res);
-            }
+        try {
+            const res = await fetchDataFromApi(
+                `/discover/${mediaType}`,
+                filtersRef.current
+            );
+            if (currentRequest !== requestId.current) return;
+            setData(res);
+            setPageNum(2);
+        } catch {
+            if (currentRequest !== requestId.current) return;
+            setData(null);
+            setError(true);
+        } finally {
+            if (currentRequest === requestId.current) setLoading(false);
+        }
+    }, [mediaType]);
+
+    const fetchNextPageData = async () => {
+        if (loading || fetchingMore.current) return;
+        fetchingMore.current = true;
+        const currentRequest = requestId.current;
+
+        try {
+            const res = await fetchDataFromApi(`/discover/${mediaType}`, {
+                ...filtersRef.current,
+                page: pageNum,
+            });
+            if (currentRequest !== requestId.current) return;
+
+            setData((prev) => ({
+                ...(prev || res),
+                results: [...(prev?.results || []), ...(res.results || [])],
+                page: res.page,
+                total_pages: res.total_pages ?? prev?.total_pages,
+                total_results: res.total_results ?? prev?.total_results,
+            }));
             setPageNum((prev) => prev + 1);
-        });
+        } catch {
+            if (currentRequest !== requestId.current) return;
+            setError(true);
+        } finally {
+            fetchingMore.current = false;
+        }
     };
 
     useEffect(() => {
-        filters = {};
+        filtersRef.current = {};
         setData(null);
         setPageNum(1);
         setSortby(null);
         setGenre(null);
         fetchInitialData();
-    }, [mediaType]);
+
+        return () => {
+            // Invalidate any in-flight request when the media type changes.
+            requestId.current += 1;
+        };
+    }, [fetchInitialData]);
 
     const onChange = (selectedItems, action) => {
         if (action.name === "sortby") {
             setSortby(selectedItems);
             if (action.action !== "clear") {
-                filters.sort_by = selectedItems.value;
+                filtersRef.current.sort_by = selectedItems.value;
             } else {
-                delete filters.sort_by;
+                delete filtersRef.current.sort_by;
             }
         }
 
         if (action.name === "genres") {
             setGenre(selectedItems);
             if (action.action !== "clear") {
-                let genreId = selectedItems.map((g) => g.id);
-                genreId = JSON.stringify(genreId).slice(1, -1);
-                filters.with_genres = genreId;
+                filtersRef.current.with_genres = selectedItems
+                    .map((g) => g.id)
+                    .join(",");
             } else {
-                delete filters.with_genres;
+                delete filtersRef.current.with_genres;
             }
         }
 
+        setData(null);
         setPageNum(1);
         fetchInitialData();
     };
+
+    const totalPages = data?.total_pages;
+    const hasMore = !error && Boolean(totalPages) && pageNum <= totalPages;
+    const showInitialSpinner = loading && !data;
+    const noResults = !loading && !error && !data?.results?.length;
 
     return (
         <div className="explorePage">
@@ -111,9 +149,9 @@ const Explore = () => {
                             name="genres"
                             value={genre}
                             closeMenuOnSelect={false}
-                            options={genresData?.genres}
+                            options={genresData?.genres || []}
                             getOptionLabel={(option) => option.name}
-                            getOptionValue={(option) => option.id}
+                            getOptionValue={(option) => String(option.id)}
                             onChange={onChange}
                             placeholder="Select genres"
                             className="react-select-container genresDD"
@@ -124,39 +162,46 @@ const Explore = () => {
                             value={sortby}
                             options={sortbyData}
                             onChange={onChange}
-                            isClearable={true}
+                            isClearable
                             placeholder="Sort by"
                             className="react-select-container sortbyDD"
                             classNamePrefix="react-select"
                         />
                     </div>
                 </div>
-                {loading && <Spinner initial={true} />}
-                {!loading && (
+                {showInitialSpinner && <Spinner initial />}
+                {!showInitialSpinner && (
                     <>
-                        {data?.results?.length > 0 ? (
+                        {error && !data?.results?.length ? (
+                            <span className="resultNotFound">
+                                Something went wrong. Please try again.
+                            </span>
+                        ) : noResults ? (
+                            <span className="resultNotFound">
+                                Sorry, Results not found!
+                            </span>
+                        ) : (
                             <InfiniteScroll
                                 className="content"
-                                dataLength={data?.results?.length || []}
+                                dataLength={data?.results?.length || 0}
                                 next={fetchNextPageData}
-                                hasMore={pageNum <= data?.total_pages}
+                                hasMore={hasMore}
                                 loader={<Spinner />}
                             >
-                                {data?.results?.map((item, index) => {
-                                    if (item.media_type === "person") return;
+                                {data?.results?.map((item) => {
+                                    if (item.media_type === "person")
+                                        return null;
                                     return (
                                         <MovieCard
-                                            key={index}
+                                            key={`${
+                                                item.media_type || mediaType
+                                            }-${item.id}`}
                                             data={item}
                                             mediaType={mediaType}
                                         />
                                     );
                                 })}
                             </InfiniteScroll>
-                        ) : (
-                            <span className="resultNotFound">
-                                Sorry, Results not found!
-                            </span>
                         )}
                     </>
                 )}

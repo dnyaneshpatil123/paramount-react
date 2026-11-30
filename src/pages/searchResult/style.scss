@@ -1,4 +1,4 @@
-@import "../../mixins.scss";
+@use "../../mixins.scss" as *;
 
 .no_result {
     margin-top: 10rem;
@@ -13,8 +13,6 @@
         font-size: 24px;
         color: white;
     }
-
-
 
     .pageTitle {
         margin-top: 3rem;

@@ -1,17 +1,19 @@
-import React, { useRef } from "react";
+import { useRef } from "react";
+import PropTypes from "prop-types";
 import {
     BsFillArrowLeftCircleFill,
     BsFillArrowRightCircleFill,
 } from "react-icons/bs";
 import { useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
-import dayjs from "dayjs";
 
 import ContentWrapper from "../contentWrapper/ContentWrapper";
 import Img from "../lazyLoadImage/Img";
 import PosterFallback from "../../assets/no-poster.png";
 import CircleRating from "../circleRating/CircleRating";
 import Genres from "../genres/Genres";
+import { getImageUrl } from "../../utils/image";
+import { formatDate, getReleaseDate } from "../../utils/date";
 
 import "./style.scss";
 
@@ -22,6 +24,7 @@ const Carousel = ({ data, loading, endpoint, title }) => {
 
     const navigation = (dir) => {
         const container = carouselContainer.current;
+        if (!container) return;
 
         const scrollAmount =
             dir === "left"
@@ -32,6 +35,20 @@ const Carousel = ({ data, loading, endpoint, title }) => {
             left: scrollAmount,
             behavior: "smooth",
         });
+    };
+
+    const onItemKeyDown = (event, mediaType, id) => {
+        if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            navigate(`/${mediaType}/${id}`);
+        }
+    };
+
+    const onArrowKeyDown = (event, dir) => {
+        if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            navigation(dir);
+        }
     };
 
     const skItem = () => {
@@ -52,39 +69,54 @@ const Carousel = ({ data, loading, endpoint, title }) => {
                 {title && <div className="carouselTitle">{title}</div>}
                 <BsFillArrowLeftCircleFill
                     className="carouselLeftNav arrow"
+                    role="button"
+                    tabIndex={0}
+                    aria-label="Scroll carousel left"
                     onClick={() => navigation("left")}
+                    onKeyDown={(event) => onArrowKeyDown(event, "left")}
                 />
                 <BsFillArrowRightCircleFill
                     className="carouselRighttNav arrow"
+                    role="button"
+                    tabIndex={0}
+                    aria-label="Scroll carousel right"
                     onClick={() => navigation("right")}
+                    onKeyDown={(event) => onArrowKeyDown(event, "right")}
                 />
                 {!loading ? (
                     <div className="carouselItems" ref={carouselContainer}>
                         {data?.map((item) => {
-                            const posterUrl = item.poster_path
-                                ? url.poster + item.poster_path
-                                : PosterFallback;
+                            const posterUrl =
+                                getImageUrl(url.poster, item.poster_path) ||
+                                PosterFallback;
+                            const mediaType = item.media_type || endpoint;
+                            const releaseDate = getReleaseDate(item);
                             return (
                                 <div
-                                    key={item.id}
+                                    key={`${mediaType}-${item.id}`}
                                     className="carouselItem"
+                                    role="button"
+                                    tabIndex={0}
                                     onClick={() =>
-                                        navigate(
-                                            `/${item.media_type || endpoint}/${
-                                                item.id
-                                            }`
-                                        )
+                                        navigate(`/${mediaType}/${item.id}`)
+                                    }
+                                    onKeyDown={(event) =>
+                                        onItemKeyDown(event, mediaType, item.id)
                                     }
                                 >
                                     <div className="posterBlock">
-                                        <Img src={posterUrl} />
+                                        <Img
+                                            src={posterUrl}
+                                            alt={item.title || item.name || ""}
+                                        />
                                         <CircleRating
-                                            rating={item.vote_average.toFixed(
-                                                1
-                                            )}
+                                            rating={item.vote_average}
                                         />
                                         <Genres
-                                            data={item.genre_ids.slice(0, 2)}
+                                            data={(item.genre_ids || []).slice(
+                                                0,
+                                                2
+                                            )}
                                         />
                                     </div>
                                     <div className="textBlock">
@@ -92,9 +124,7 @@ const Carousel = ({ data, loading, endpoint, title }) => {
                                             {item.title || item.name}
                                         </span>
                                         <span className="date">
-                                            {dayjs(item.release_date || item.first_air_date).format(
-                                                "MMM D, YYYY"
-                                            )}
+                                            {formatDate(releaseDate)}
                                         </span>
                                     </div>
                                 </div>
@@ -113,6 +143,20 @@ const Carousel = ({ data, loading, endpoint, title }) => {
             </ContentWrapper>
         </div>
     );
+};
+
+Carousel.propTypes = {
+    data: PropTypes.arrayOf(PropTypes.object),
+    loading: PropTypes.bool,
+    endpoint: PropTypes.string,
+    title: PropTypes.string,
+};
+
+Carousel.defaultProps = {
+    data: [],
+    loading: false,
+    endpoint: "",
+    title: "",
 };
 
 export default Carousel;

@@ -1,4 +1,4 @@
-@import "../../mixins.scss";
+@use "../../mixins.scss" as *;
 
 .explorePage {
     min-height: 700px;
@@ -68,7 +68,6 @@
                 border-radius: 20px;
 
                 .react-select__value-container {
-
                     .react-select__placeholder,
                     .react-select__input-container {
                         color: white;

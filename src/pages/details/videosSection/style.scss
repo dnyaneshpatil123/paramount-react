@@ -1,4 +1,4 @@
-@import "../../../mixins.scss";
+@use "../../../mixins.scss" as *;
 .videosSection {
     position: relative;
     margin-bottom: 50px;
@@ -22,10 +22,10 @@
         .videoItem {
             width: 150px;
             flex-shrink: 0;
+            cursor: pointer;
             @include md {
                 width: 25%;
             }
-            cursor: pointer;
             .videoThumbnail {
                 margin-bottom: 15px;
                 position: relative;

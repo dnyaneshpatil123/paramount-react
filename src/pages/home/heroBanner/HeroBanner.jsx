@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import "./style.scss";
 
 import useFetch from "../../../hooks/useFetch";
+import { getImageUrl } from "../../../utils/image";
 
 import Img from "../../../components/lazyLoadImage/Img";
 import ContentWrapper from "../../../components/contentWrapper/ContentWrapper";
@@ -16,15 +17,19 @@ const HeroBanner = () => {
     const { data, loading } = useFetch("/movie/upcoming");
 
     useEffect(() => {
-        const bg =
-            url.backdrop +
-            data?.results?.[Math.floor(Math.random() * 20)]?.backdrop_path;
-        setBackground(bg);
-    }, [data]);
+        const results = data?.results;
+        if (!results?.length || !url.backdrop) return;
+
+        const item = results[Math.floor(Math.random() * results.length)];
+        if (item?.backdrop_path) {
+            setBackground(getImageUrl(url.backdrop, item.backdrop_path));
+        }
+    }, [data, url.backdrop]);
 
     const search = () => {
-        if (query.length > 0) {
-            navigate(`/search/${query}`);
+        const trimmedQuery = query.trim();
+        if (trimmedQuery.length > 0) {
+            navigate(`/search/${encodeURIComponent(trimmedQuery)}`);
         }
     };
 
@@ -34,13 +39,9 @@ const HeroBanner = () => {
         }
     };
 
-    const searchButtonClickHandler = () => {
-        search();
-    };
-
     return (
         <div className="heroBanner">
-            {!loading && (
+            {!loading && background && (
                 <div className="backdrop-img">
                     <Img src={background} />
                 </div>
@@ -58,11 +59,14 @@ const HeroBanner = () => {
                         <input
                             type="text"
                             placeholder="Search for a movie or tv show...."
+                            aria-label="Search for a movie or TV show"
                             value={query}
                             onChange={(e) => setQuery(e.target.value)}
                             onKeyUp={searchQueryHandler}
                         />
-                        <button onClick={searchButtonClickHandler}>Search</button>
+                        <button type="button" onClick={search}>
+                            Search
+                        </button>
                     </div>
                 </div>
             </ContentWrapper>

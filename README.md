@@ -1,70 +1,88 @@
-# Getting Started with Create React App
+# Paramount
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+A movie and TV show discovery app built with React and Vite, powered by [The Movie Database (TMDB) API](https://www.themoviedb.org/documentation/api).
 
-## Available Scripts
+Browse trending, popular and top-rated titles, search across movies and TV shows, explore titles by genre, and open detail pages with cast, trailers, similar titles and recommendations.
 
-In the project directory, you can run:
+## Tech Stack
 
-### `npm run dev`
+- React 18 + Vite 4
+- Redux Toolkit (`home` slice for image configuration and genre maps)
+- React Router 6
+- Axios
+- SCSS (shared mixins in `src/mixins.scss`)
+- Vitest for unit tests, ESLint + Prettier for linting/formatting
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+## Getting Started
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+### 1. Install dependencies
 
-### `npm test`
+```bash
+npm install
+```
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+### 2. Configure the API token
 
-### `npm run build`
+Copy `.env.example` to `.env` and add a TMDB **API Read Access Token** (v4 auth):
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+```bash
+cp .env.example .env
+```
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+```dotenv
+VITE_APP_TMDB_TOKEN=your_tmdb_read_access_token_here
+```
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+Create a token at <https://www.themoviedb.org/settings/api>. Vite only exposes variables prefixed with `VITE_`, so this token is shipped to the browser by design; use a read-only token and never commit `.env`.
 
-### `npm run eject`
+### 3. Run the app
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+```bash
+npm run dev
+```
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+Open the URL printed by Vite (usually <http://localhost:5173>).
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+## Scripts
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
+| Script                 | Description                          |
+| ---------------------- | ------------------------------------ |
+| `npm run dev`          | Start the Vite dev server with HMR   |
+| `npm run build`        | Create a production build in `dist/` |
+| `npm run preview`      | Preview the production build locally |
+| `npm run lint`         | Run ESLint over the project          |
+| `npm run format`       | Format files with Prettier           |
+| `npm run format:check` | Check formatting without writing     |
+| `npm test`             | Run the Vitest suite once            |
+| `npm run test:watch`   | Run Vitest in watch mode             |
 
-## Learn More
+## Project Structure
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+```
+src/
+├── assets/                 Static images (logos, placeholders)
+├── components/             Reusable UI (Header, Carousel, MovieCard, ...)
+│   └── errorBoundary/      Top-level render error fallback
+├── hooks/
+│   └── useFetch.jsx        Data fetching with loading/error state + abort
+├── pages/
+│   ├── home/               Hero banner + trending/popular/top-rated carousels
+│   ├── details/            Detail banner, cast, videos, similar, recommendations
+│   ├── explore/            Discover with genre/sort filters + infinite scroll
+│   ├── searchResult/       Multi-search with infinite scroll
+│   └── 404/                Not-found page
+├── store/                  Redux Toolkit store and home slice
+├── utils/
+│   ├── api.js              Axios wrapper around the TMDB API
+│   ├── date.js             Date formatting helpers
+│   └── image.js            TMDB image URL helper
+├── App.jsx                 Bootstrap config/genres + routes (lazy loaded)
+├── index.scss              Global styles, CSS variables, skeleton animation
+└── main.jsx                Provider, ErrorBoundary, StrictMode
+```
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+## API Notes
 
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+- Image URLs are built from the `/configuration` response and stored in Redux. The store ships with TMDB's default image base URL as a fallback, so images still work if that request fails.
+- Genre names are loaded once for both `movie` and `tv` and mapped by id.
+- Failed requests surface an error state instead of being rendered as data, and in-flight requests are aborted when a component unmounts or its inputs change.

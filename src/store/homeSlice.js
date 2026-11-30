@@ -1,9 +1,17 @@
 import { createSlice } from "@reduxjs/toolkit";
 
+import { DEFAULT_IMAGE_BASE_URL } from "../utils/image";
+
+const defaultUrl = {
+    backdrop: DEFAULT_IMAGE_BASE_URL,
+    poster: DEFAULT_IMAGE_BASE_URL,
+    profile: DEFAULT_IMAGE_BASE_URL,
+};
+
 export const homeSlice = createSlice({
     name: "home",
     initialState: {
-        url: {},
+        url: defaultUrl,
         genres: {},
     },
     reducers: {

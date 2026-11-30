@@ -1,4 +1,3 @@
-import React from "react";
 import {
     FaFacebookF,
     FaInstagram,
@@ -14,9 +13,7 @@ const Footer = () => {
     return (
         <footer className="footer">
             <ContentWrapper>
-                <div className="infoText">
-                    Made with ❤️️ by Dnyanesh Patil.
-                </div>
+                <div className="infoText">Made with ❤️️ by Dnyanesh Patil.</div>
                 <div className="socialIcons">
                     <span className="icon">
                         <FaFacebookF />
